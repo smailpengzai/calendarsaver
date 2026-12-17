@@ -1,0 +1,15 @@
+# Build output
+calendarsaver
+calendarsaver.new
+*.test
+*.out
+
+# Preview renders
+*.png
+!docs/*.png
+
+# Editor / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/
