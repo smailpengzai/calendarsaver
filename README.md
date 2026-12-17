@@ -125,6 +125,7 @@ journalctl -u calendarsaver -f
 | `-city` | *(空)* | 城市名；留空时使用 IP 定位结果，或显示经纬度 |
 | `-font` | 自动搜索 | 常规字重的 CJK 字体路径 |
 | `-font-bold` | 自动搜索 | 粗体 CJK 字体路径 |
+| `-tz` | *(跟随主机)* | 时钟时区（IANA 名称，如 `Asia/Shanghai`）；留空时跟随主机 `TZ`、`/etc/localtime` |
 | `-idle` | `20s` | 无输入多久后进入屏保（仅在未登录时计时） |
 | `-debug` | `false` | 输出输入事件、生命周期和定位日志 |
 | `-preview` | *(空)* | 把一帧渲染为 PNG 后退出（不碰 framebuffer/输入设备） |
@@ -179,6 +180,7 @@ journalctl -u calendarsaver -f
 | `weather.go` | Open-Meteo 天气拉取（每 20 分钟）、WMO 天气码中文化、日出日落解析 |
 | `geo.go` | 出口公网 IP 定位（`ipwho.is` → `ipinfo.io` 回退），每 30 分钟刷新，定位变化时切换天气坐标 |
 | `preview.go` | 离线渲染 PNG，便于无 framebuffer 环境下预览 |
+| `tz.go` | 时区同步：每次进入屏保前重新读取 `-tz` / `TZ` / `/etc/localtime` 并刷新 `time.Local` |
 
 ### 几个实现要点
 
@@ -188,6 +190,7 @@ journalctl -u calendarsaver -f
 - **stride 修正**：部分驱动（如 i915drmfb 在 1366 宽 32bpp 下）硬件行跨度 `LineLength` 大于 `W*4`，必须以 `FBIOGET_FSCREENINFO` 为准，否则画面逐行错位。
 - **照片可读性**：照片上叠加随时间变化的渐变遮罩，并把卡片 `Panel`/`Edge` 的最小不透明度抬高，保证文字在任意背景上清晰。
 - **定位失败不影响取天**：定位成功前天气面板显示“定位中”；定位刷新只在坐标/城市变化时才重建天气服务。
+- **时间与主机同步**：Go 会在首次使用 `time.Local` 时把它缓存到进程结束，长时间运行的服务因此会在主机时区变更后继续用旧时区。本程序在每次进入屏保前重新读取主机时区（`TZ` / `/etc/localtime` / `-tz`）并刷新 `time.Local`；天气接口请求的 `timezone` 参数也使用该时区，保证日出日落与屏幕时钟一致。
 
 ---
 

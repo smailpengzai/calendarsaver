@@ -12,21 +12,21 @@ import (
 // Weather holds the fields we render. Kept small so a failed fetch just means
 // the panel shows a dash instead of crashing the saver.
 type Weather struct {
-	OK        bool
-	Temp      float64
-	Feels     float64
-	Code      int
-	Text      string
-	Icon      string
-	Humidity  int
-	Wind      float64
-	High      float64
-	Low       float64
-	City      string
-	Updated   time.Time
-	Sunrise   string
-	Sunset    string
-	Err       string
+	OK       bool
+	Temp     float64
+	Feels    float64
+	Code     int
+	Text     string
+	Icon     string
+	Humidity int
+	Wind     float64
+	High     float64
+	Low      float64
+	City     string
+	Updated  time.Time
+	Sunrise  string
+	Sunset   string
+	Err      string
 }
 
 type WeatherService struct {
@@ -34,6 +34,7 @@ type WeatherService struct {
 	cur      Weather
 	lat, lon string
 	city     string
+	tz       string
 	client   *http.Client
 	stop     chan struct{}
 }
@@ -71,6 +72,18 @@ func (w *WeatherService) Start() {
 
 func (w *WeatherService) Close() { close(w.stop) }
 
+// zone returns the IANA name used for sunrise/sunset, so the times match the
+// clock on screen instead of a hard-coded region.
+func (w *WeatherService) zone() string {
+	if w.tz != "" {
+		return w.tz
+	}
+	if localZoneName != "" {
+		return localZoneName
+	}
+	return "UTC"
+}
+
 type omResp struct {
 	Current struct {
 		Temperature float64 `json:"temperature_2m"`
@@ -93,7 +106,7 @@ func (w *WeatherService) refresh() {
 	q.Set("longitude", w.lon)
 	q.Set("current", "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m")
 	q.Set("daily", "temperature_2m_max,temperature_2m_min,sunrise,sunset")
-	q.Set("timezone", "Asia/Shanghai")
+	q.Set("timezone", w.zone())
 	q.Set("forecast_days", "1")
 
 	endpoint := "https://api.open-meteo.com/v1/forecast?" + q.Encode()

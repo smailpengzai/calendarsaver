@@ -22,6 +22,7 @@ func main() {
 	city := flag.String("city", "", "city name (empty = detect from public egress IP)")
 	fontReg := flag.String("font", "", "path to regular CJK font (default: auto-detect)")
 	fontBold := flag.String("font-bold", "", "path to bold CJK font (default: auto-detect)")
+	tz := flag.String("tz", "", "IANA time zone for the clock, e.g. Asia/Shanghai (default: follow the host)")
 	idle := flag.Duration("idle", 20*time.Second, "idle time before the saver appears")
 	debug := flag.Bool("debug", false, "log input events and lifecycle")
 	preview := flag.String("preview", "", "render one frame to this PNG path and exit (no framebuffer/input)")
@@ -31,10 +32,15 @@ func main() {
 	flag.Parse()
 
 	saverTTY = *ttyPath
+	tzName = *tz
+	reloadLocalZone()
 
 	if *preview != "" {
 		previewFrame(*preview, *previewHour, *previewW, *previewH, *fontReg, *fontBold)
 		return
+	}
+	if *debug {
+		log.Printf("tz: %s", time.Now().Format("2006-01-02 15:04:05 MST -0700"))
 	}
 
 	// One shared termination flag.
@@ -64,6 +70,8 @@ func main() {
 		if st != nil {
 			st.TakeOver()
 		}
+		// Re-read the host zone: the daemon may outlive a time zone change.
+		reloadLocalZone()
 		runSaver(*fbPath, *lat, *lon, *city, manualLoc, *fontReg, *fontBold, st, term, *debug)
 		if st != nil {
 			st.Release()

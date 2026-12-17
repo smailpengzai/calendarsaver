@@ -60,7 +60,10 @@ func lunarFestival(t time.Time) string {
 // solarTerm returns the Chinese name of a solar term for a date (approximate
 // day-of-month pairs; good enough for a decorative saver).
 func solarTerm(t time.Time) string {
-	type st struct{ m, d int; name string }
+	type st struct {
+		m, d int
+		name string
+	}
 	terms := []st{
 		{1, 5, "小寒"}, {1, 20, "大寒"}, {2, 4, "立春"}, {2, 19, "雨水"},
 		{3, 5, "惊蛰"}, {3, 20, "春分"}, {4, 5, "清明"}, {4, 20, "谷雨"},
