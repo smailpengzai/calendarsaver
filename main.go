@@ -218,6 +218,10 @@ func runSaver(fbPath, lat, lon, city string, manualLoc bool, fontReg, fontBold s
 	photos.Start()
 	defer photos.Close()
 
+	hol := NewHolidayService(debug)
+	hol.Start()
+	defer hol.Close()
+
 	c := NewCanvas(fb.W, fb.H)
 
 	// Remember the counter value at entry: any increase means the user is
@@ -266,7 +270,7 @@ func runSaver(fbPath, lat, lon, city string, manualLoc bool, fontReg, fontBold s
 				}
 			}
 			drawBackground(c, p, time.Since(start).Seconds(), photo)
-			drawLayout(c, fb.W, fb.H, now, currentWeather(), p, fonts)
+			drawLayout(c, fb.W, fb.H, now, currentWeather(), p, fonts, hol)
 			if err := fb.Blit(c); err != nil {
 				log.Printf("blit: %v", err)
 				return
@@ -276,12 +280,12 @@ func runSaver(fbPath, lat, lon, city string, manualLoc bool, fontReg, fontBold s
 }
 
 // drawLayout places the clock, calendar and weather panels.
-func drawLayout(c *Canvas, W, H int, now time.Time, w Weather, p Palette, f *Fonts) {
+func drawLayout(c *Canvas, W, H int, now time.Time, w Weather, p Palette, f *Fonts, hol *HolidayService) {
 	fw, fh := float64(W), float64(H)
 	pad := fw * 0.055
 	top := fh * 0.09
 
-	drawClock(c, pad, top, now, p, f)
+	drawClock(c, pad, top, now, p, f, hol)
 
 	ww := fw * 0.30
 	if ww < S(300) {
@@ -306,5 +310,5 @@ func drawLayout(c *Canvas, W, H int, now time.Time, w Weather, p Palette, f *Fon
 	calH := fh * 0.53
 	calX := pad
 	calY := fh - pad - calH
-	drawCalendar(c, calX, calY, calW, calH, now, p, f)
+	drawCalendar(c, calX, calY, calW, calH, now, p, f, hol)
 }

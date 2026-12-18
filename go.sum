@@ -1,3 +1,7 @@
+github.com/6tail/lunar-go v1.4.8 h1:zoyDiVRdD8fyf2EDu0DzhAxgRfTr4Bm+PgIMo/xEs7s=
+github.com/6tail/lunar-go v1.4.8/go.mod h1:mMvCby9aWTSmsZjnv+5EOW7taJFV4RsjNcQLRl/3whY=
+github.com/smailpengzai/timor-holiday-sdk-go v0.0.0-20260318081953-d8f2702ebe74 h1:c3+1TlVkfxDdsu0QYcmbS85k7RzB/jsGpjhyhutV2+A=
+github.com/smailpengzai/timor-holiday-sdk-go v0.0.0-20260318081953-d8f2702ebe74/go.mod h1:KQ3KzpLlZX48iRwyk76W0fUi/I3eSa2e4uNR28VATro=
 golang.org/x/image v0.24.0 h1:AN7zRgVsbvmTfNyqIbbOraYL8mSwcKncEj8ofjgzcMQ=
 golang.org/x/image v0.24.0/go.mod h1:4b/ITuLfqYq1hqZcjofwctIhi7sZh2WaCjvsBNjjya8=
 golang.org/x/sys v0.28.0 h1:Fksou7UEQUWlKvIdsqzJmUmCX3cZuD2+P3XyyzwMhlA=

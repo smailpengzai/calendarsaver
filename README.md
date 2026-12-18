@@ -10,7 +10,9 @@
 
 ## 特性
 
-- **时钟 + 日历**：大字时钟、日期、星期、ISO 周数、中国节日/节气标签，以及完整月历（周日为一周起始，标出周末与今天）。
+- **时钟 + 日历**：大字时钟、日期、星期、ISO 周数、农历、中国节日/节气标签，以及完整月历（周日为一周起始，标出周末与今天）。
+  - **农历与节日**：每个日期格子下方显示农历日（初一、十八…）、农历节日或二十四节气；时钟下方显示完整农历日期（如「农历冬月初十」）、节日与 ISO 周数。农历数据来自 [lunar-go](https://github.com/6tail/lunar-go)，完全离线可用。
+  - **法定节假日与调休**：通过 [timor-holiday-sdk-go](https://github.com/smailpengzai/timor-holiday-sdk-go) 拉取当年及次年放假安排，休息日以节日/假期名高亮标出，调休补班日显示「补班」。
 - **天气**：实时天气、体感温度、湿度、风速、最高/最低温和日出日落时间。
   - 数据源：[Open-Meteo](https://open-meteo.com/)（免费，无需 API Key）。
   - **自动定位**：未指定坐标时，通过出口公网 IP 解析城市与经纬度（`ipwho.is`，失败回退 `ipinfo.io`），每 30 分钟刷新，笔记本换个网络也能自动切换城市；也可用 `-lat/-lon/-city` 手动固定。
@@ -174,7 +176,9 @@ journalctl -u calendarsaver -f
 | `canvas.go` | RGBA 画布与图元：混合像素、圆角矩形（SDF 抗锯齿）、圆、线段、文字（`golang.org/x/image/font`） |
 | `layout.go` | 统一缩放系数 `scale = min(W/1366, H/768)`，`S()` 用于按比例缩放所有像素尺寸 |
 | `fonts.go` | 从 `.ttc`/`.otf` 解析 Noto Sans CJK SC，按 scale 生成各字号 face；自动搜索多发行版字体路径 |
-| `calendar.go` | 时钟、月历网格、节日/节气/周数标签、天气卡片及矢量天气图标 |
+| `calendar.go` | 时钟、月历网格、农历/节日/节气/周数标签、天气卡片及矢量天气图标 |
+| `lunar.go` | 基于 `lunar-go` 的农历日期、农历节日、公历节日、节气、生肖换算（离线） |
+| `holiday.go` | 基于 `timor-holiday-sdk-go` 的法定节假日/调休缓存与查询，每 12 小时刷新，覆盖当年 + 次年 |
 | `background.go` | 六套时段配色与插值、动态渐变 + 低分辨率浮点光斑 + 双线性放大 + 暗角；照片叠加遮罩 |
 | `photo.go` / `photo_draw.go` | 每小时下载 picsum 图片、cover 裁剪、CatmullRom 缩放并缓存；绘制到画布 |
 | `weather.go` | Open-Meteo 天气拉取（每 20 分钟）、WMO 天气码中文化、日出日落解析 |
@@ -184,6 +188,7 @@ journalctl -u calendarsaver -f
 
 ### 几个实现要点
 
+- **农历与法定节假日的分工**：农历日期、农历节日与二十四节气由 `lunar-go` 本地计算，不依赖网络；法定放假与调休安排来自 timor 的节假日 API（通过 `timor-holiday-sdk-go` 调用 `GetYear`），每 12 小时刷新一次，同时缓存当年和次年数据。缓存以完整日期（如 `2026-01-01`）为键，避免跨年时 `MM-DD` 冲突；接口不可用时日历仍可正常显示农历。
 - **为什么不使用 `os.File` 读 evdev**：Go 运行时会接管 fd 的轮询，evdev 设备在 netpoller 下 `Read` 返回 `EAGAIN` 后不会再次被唤醒，导致按键无效。因此改用 `syscall.Open` + `unix.Poll` 直接轮询，稳定可靠。
 - **登录状态检测**：systemd 会话记录里 `TTY=tty1`、`STATE=active`、`ACTIVE=1`、`CLASS=user/user-early/greeter` 时视为已登录，此时每 200ms 检查一次、持续重置空闲计时，绝不接管；退出登录（或回到登录提示符）后才重新开始倒计时。
 - **fbcon 解绑**：内核的 framebuffer console 驱动会持续向 fb 输出文本，进入屏保前把匹配 `frame buffer` 的 vtconsole 的 `bind` 写为 0，退出时写回 1。某些内核对 `KDSETMODE` 返回 `EINVAL`，不影响主流程。
@@ -250,4 +255,6 @@ journalctl -u calendarsaver -f
 - [picsum.photos](https://picsum.photos) — 随机风景图片来源
 - [ipwho.is](https://ipwho.is/) / [ipinfo.io](https://ipinfo.io) — 公网 IP 地理定位
 - [golang.org/x/image](https://pkg.go.dev/golang.org/x/image) — 字体渲染与图片缩放
+- [6tail/lunar-go](https://github.com/6tail/lunar-go) — 农历、节气与节日计算
+- [smailpengzai/timor-holiday-sdk-go](https://github.com/smailpengzai/timor-holiday-sdk-go) — 法定节假日与调休安排
 - Noto Sans CJK 字体

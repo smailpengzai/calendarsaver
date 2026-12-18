@@ -6,79 +6,49 @@ import (
 	"time"
 )
 
-// lunarInfo returns a short Chinese label for a solar date (festival, solar
-// term or lunar day) using a small embedded table so the saver has zero
-// external data dependencies.
-func lunarLabel(t time.Time) string {
-	// Solar festivals (month/day).
-	md := int(t.Month())*100 + t.Day()
-	fest := map[time.Month]map[int]string{
-		1:  {1: "元旦"},
-		3:  {8: "妇女节", 12: "植树节"},
-		4:  {1: "愚人节", 5: "清明"},
-		5:  {1: "劳动节", 4: "青年节"},
-		6:  {1: "儿童节"},
-		7:  {1: "建党节"},
-		8:  {1: "建军节"},
-		9:  {10: "教师节"},
-		10: {1: "国庆节"},
-	}
-	if m, ok := fest[time.Month(t.Month())]; ok {
-		if s, ok := m[t.Day()]; ok {
-			return s
+// cellLabel returns the small text shown under a day number in the month
+// grid: the official holiday arrangement when the day is special, otherwise
+// the lunar date (festival, solar term or lunar day).
+func cellLabel(t time.Time, hol *HolidayService) (text string, holiday, makeup bool) {
+	if hol != nil {
+		if d, ok := hol.Get(t); ok {
+			if d.Holiday {
+				// Prefer the traditional festival name when we know it.
+				if li := lunarOf(t); li.Festival != "" {
+					return li.Festival, true, false
+				}
+				return d.Name, true, false
+			}
+			return "补班", false, true
 		}
 	}
-	_ = md
-	return ""
+	return lunarDayOnly(t), false, false
 }
 
-// Lunar conversions for the few fixed-date festivals we care about.
-func lunarFestival(t time.Time) string {
-	y := t.Year()
-	// Lunar new year dates (solar) for 2025-2030.
-	cny := map[int][2]int{
-		2025: {1, 29}, 2026: {2, 17}, 2027: {2, 6}, 2028: {1, 26}, 2029: {2, 13}, 2030: {2, 3},
+// dayTags builds the tag line under the clock: lunar date, festivals, solar
+// term, official holiday status and the ISO week.
+func dayTags(t time.Time, hol *HolidayService) []string {
+	li := lunarOf(t)
+	tags := []string{"农历" + li.MonthDay}
+	if li.Festival != "" {
+		tags = append(tags, li.Festival)
+	} else if li.SolarFest != "" {
+		tags = append(tags, li.SolarFest)
 	}
-	if d, ok := cny[y]; ok && int(t.Month()) == d[0] && t.Day() == d[1] {
-		return "春节"
+	if li.JieQi != "" {
+		tags = append(tags, li.JieQi)
 	}
-	mid := map[int][2]int{
-		2025: {10, 6}, 2026: {9, 25}, 2027: {9, 15}, 2028: {10, 3}, 2029: {9, 22}, 2030: {9, 12},
-	}
-	if d, ok := mid[y]; ok && int(t.Month()) == d[0] && t.Day() == d[1] {
-		return "中秋"
-	}
-	duan := map[int][2]int{
-		2025: {5, 31}, 2026: {6, 19}, 2027: {6, 9}, 2028: {5, 28}, 2029: {6, 16}, 2030: {6, 5},
-	}
-	if d, ok := duan[y]; ok && int(t.Month()) == d[0] && t.Day() == d[1] {
-		return "端午"
-	}
-	return ""
-}
-
-// solarTerm returns the Chinese name of a solar term for a date (approximate
-// day-of-month pairs; good enough for a decorative saver).
-func solarTerm(t time.Time) string {
-	type st struct {
-		m, d int
-		name string
-	}
-	terms := []st{
-		{1, 5, "小寒"}, {1, 20, "大寒"}, {2, 4, "立春"}, {2, 19, "雨水"},
-		{3, 5, "惊蛰"}, {3, 20, "春分"}, {4, 5, "清明"}, {4, 20, "谷雨"},
-		{5, 5, "立夏"}, {5, 21, "小满"}, {6, 6, "芒种"}, {6, 21, "夏至"},
-		{7, 7, "小暑"}, {7, 23, "大暑"}, {8, 7, "立秋"}, {8, 23, "处暑"},
-		{9, 8, "白露"}, {9, 23, "秋分"}, {10, 8, "寒露"}, {10, 23, "霜降"},
-		{11, 7, "立冬"}, {11, 22, "小雪"}, {12, 7, "大雪"}, {12, 22, "冬至"},
-	}
-	m, d := int(t.Month()), t.Day()
-	for _, x := range terms {
-		if m == x.m && abs(d-x.d) <= 1 {
-			return x.name
+	if hol != nil {
+		if d, ok := hol.Get(t); ok {
+			if d.Holiday {
+				tags = append(tags, d.Name+" 假期")
+			} else if d.Name != "" {
+				tags = append(tags, d.Name)
+			}
 		}
 	}
-	return ""
+	tags = append(tags, fmt.Sprintf("第%d周", isoWeek(t)))
+	return tags
 }
 
 func abs(v int) int {
@@ -112,7 +82,7 @@ func weekdayShort(w time.Weekday) string {
 }
 
 // drawCalendar renders the large month grid card.
-func drawCalendar(c *Canvas, x, y, w, h float64, now time.Time, p Palette, f *Fonts) {
+func drawCalendar(c *Canvas, x, y, w, h float64, now time.Time, p Palette, f *Fonts, hol *HolidayService) {
 	c.FillRoundRect(x, y, x+w, y+h, S(22), p.Panel)
 	c.StrokeRoundRect(x, y, x+w, y+h, S(22), S(1.2), p.Edge)
 
@@ -179,23 +149,43 @@ func drawCalendar(c *Canvas, x, y, w, h float64, now time.Time, p Palette, f *Fo
 					txtCol = p.Accent
 				}
 			}
+			smallCol := color.RGBA{p.Sub.R, p.Sub.G, p.Sub.B, 210}
+
+			// Lunar / festival / holiday label under the day number.
+			var small string
+			if !faded {
+				date := time.Date(year, month, d, 0, 0, 0, 0, now.Location())
+				var isHol, isMakeup bool
+				small, isHol, isMakeup = cellLabel(date, hol)
+				if isHol || isMakeup {
+					// Coloured marker for statutory days off and make-up workdays.
+					if isHol {
+						smallCol = p.Accent
+					} else {
+						smallCol = color.RGBA{p.Ink.R, p.Ink.G, p.Ink.B, 200}
+					}
+				}
+			}
+
 			if isToday {
-				c.FillCircle(cx, cy-S(2), S(19), color.RGBA{p.Accent.R, p.Accent.G, p.Accent.B, 235})
+				c.FillCircle(cx, cy-S(4), S(19), color.RGBA{p.Accent.R, p.Accent.G, p.Accent.B, 235})
 				txtCol = color.RGBA{18, 22, 34, 255}
+				smallCol = color.RGBA{18, 22, 34, 235}
 			}
 			face := f.Reg18
 			if isToday {
 				face = f.Bold18
 			}
-			c.TextCenter(cx, cy+S(4), label, face, txtCol)
-
-			// weekend / festival marker could go here
+			c.TextCenter(cx, cy+S(0), label, face, txtCol)
+			if small != "" {
+				c.TextCenter(cx, cy+S(17), small, f.Reg14, smallCol)
+			}
 		}
 	}
 }
 
 // drawClock renders the hero clock + date block.
-func drawClock(c *Canvas, x, y float64, now time.Time, p Palette, f *Fonts) {
+func drawClock(c *Canvas, x, y float64, now time.Time, p Palette, f *Fonts, hol *HolidayService) {
 	hm := now.Format("15:04")
 	sec := fmt.Sprintf("%02d", now.Second())
 	c.Text(x, y+S(96), hm, f.Bold110, p.Ink)
@@ -205,28 +195,16 @@ func drawClock(c *Canvas, x, y float64, now time.Time, p Palette, f *Fonts) {
 	dateLine := fmt.Sprintf("%d年%d月%d日", now.Year(), now.Month(), now.Day())
 	c.Text(x+S(4), y+S(148), dateLine+"  "+weekdayCN(now.Weekday()), f.Reg22, p.Sub)
 
-	// lunar/festival/solar-term tag line
-	var tags []string
-	if fes := lunarFestival(now); fes != "" {
-		tags = append(tags, fes)
-	}
-	if sf := lunarLabel(now); sf != "" {
-		tags = append(tags, sf)
-	}
-	if st := solarTerm(now); st != "" {
-		tags = append(tags, st)
-	}
-	tags = append(tags, fmt.Sprintf("第%d周", isoWeek(now)))
-	if len(tags) > 0 {
-		line := ""
-		for i, t := range tags {
-			if i > 0 {
-				line += " · "
-			}
-			line += t
+	// lunar / festival / solar-term / holiday tag line
+	tags := dayTags(now, hol)
+	line := ""
+	for i, t := range tags {
+		if i > 0 {
+			line += " · "
 		}
-		c.Text(x+S(4), y+S(184), line, f.Reg16, p.Accent)
+		line += t
 	}
+	c.Text(x+S(4), y+S(184), line, f.Reg16, p.Accent)
 }
 
 func isoWeek(t time.Time) int {

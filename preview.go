@@ -34,7 +34,8 @@ func previewFrame(out string, hour, W, H int, fontReg, fontBold string) {
 		Humidity: 58, Wind: 11, High: 17, Low: 6, City: "上海",
 		Sunrise: "06:42", Sunset: "16:58", Updated: now,
 	}
-	drawLayout(c, W, H, now, w, p, fonts)
+	// Preview stays offline: pass nil so only lunar labels are drawn.
+	drawLayout(c, W, H, now, w, p, fonts, nil)
 
 	img := image.NewRGBA(image.Rect(0, 0, W, H))
 	copy(img.Pix, c.Pix)
