@@ -167,14 +167,26 @@ func drawCalendar(c *Canvas, x, y, w, h float64, now time.Time, p Palette, f *Fo
 				}
 			}
 
-			if isToday {
-				c.FillCircle(cx, cy-S(4), S(19), color.RGBA{p.Accent.R, p.Accent.G, p.Accent.B, 235})
-				txtCol = color.RGBA{18, 22, 34, 255}
-				smallCol = color.RGBA{18, 22, 34, 235}
-			}
 			face := f.Reg18
 			if isToday {
 				face = f.Bold18
+			}
+			if isToday {
+				// Square highlight enclosing both the day number and the
+				// lunar/festival label below it, sized to the content.
+				bw := float64(c.Measure(label, face))
+				if small != "" {
+					if sw := float64(c.Measure(small, f.Reg14)); sw > bw {
+						bw = sw
+					}
+				}
+				hw := bw/2 + S(10)
+				if maxHW := cellW/2 - S(4); hw > maxHW {
+					hw = maxHW
+				}
+				c.FillRoundRect(cx-hw, cy-S(19), cx+hw, cy+S(22), S(7), color.RGBA{p.Accent.R, p.Accent.G, p.Accent.B, 235})
+				txtCol = color.RGBA{18, 22, 34, 255}
+				smallCol = color.RGBA{18, 22, 34, 235}
 			}
 			c.TextCenter(cx, cy+S(0), label, face, txtCol)
 			if small != "" {
